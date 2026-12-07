@@ -4,7 +4,7 @@
 
 > **Unofficial sub mod** by Valheim_Senfdeckel. It is not part of Path of Valheiman and is not made, supported or endorsed by treextr or by the authors of the other mods it works with.
 
-Unofficial add-on for **Path of Valheiman 6.0.16** and **7 (beta)**; version 1.2.2 is made for **7.2.1**: a buildable Mirror Well. Put in a full rare ring and pay 25 Divine Azurite Dust; the well shows two reflections of the ring and you keep one.
+Unofficial add-on for **Path of Valheiman 6.0.16** and **7 (beta)**; version 1.2.2 is made for **7.2.1** and also runs with **7.3.0**: a buildable Mirror Well. Put in a full rare ring and pay 25 Divine Azurite Dust; the well shows two reflections of the ring and you keep one.
 
 ## Features
 
@@ -43,8 +43,8 @@ Works on its own. **Optional: PoV Divine Orb** (1.2.0 or newer, the author's own
 ## Compatibility
 
 - Requires Path of Valheiman and Jötunn. Optional: SeneaL API, PoV Divine Orb.
-- **Path of Valheiman 7 (beta): version 1.2.2 is made for PoV 7.2.1.** PoV 7 is not on Hexium yet, so the dependency still points to 6.0.16; if you play the beta, install PoV 7 yourself.
-  - How 1.2.2 was checked: automated offline tests against the PoV 7.0.2, 7.1.2 and 7.2.1 files (value protection and Looking-Glass lock, alone and together with PoV Divine Orb 1.3.3), and it loads without errors on a local test server and a test client under PoV 7.2.1 together with PoV Divine Orb 1.3.3. **Not tested in game yet:** the Looking-Glass lock, the well's own locks and value protection without PoV Divine Orb, and reflecting a ring under PoV 7.2.1. In use on our server with PoV 7.2.1 since 2026-12-07. Version 1.1.1 was tested in game under PoV 7.0.2.
+- **Path of Valheiman 7 (beta): version 1.2.2 is made for PoV 7.2.1 and also runs with PoV 7.3.0.** PoV 7 is not on Hexium yet, so the dependency still points to 6.0.16; if you play the beta, install PoV 7 yourself.
+  - How 1.2.2 was checked: automated offline tests against the PoV 7.0.2, 7.1.2 and 7.2.1 files (value protection and Looking-Glass lock, alone and together with PoV Divine Orb 1.3.3), and it loads without errors on a local test server and a test client under PoV 7.2.1 together with PoV Divine Orb 1.3.3. **Not tested in game yet:** the Looking-Glass lock, the well's own locks and value protection without PoV Divine Orb, and reflecting a ring under PoV 7.2.1 or 7.3.0. In use on our server since 2026-12-07, first with PoV 7.2.1 and since that evening with PoV 7.3.0; the offline binding tests also pass against the PoV 7.3.0 file. Version 1.1.1 was tested in game under PoV 7.0.2.
   - PoV 7 recalculates item values when a character is loaded for the first time, and again after a PoV update with a new loot table. Since 1.2.0 the well protects the doubled and inverted values of reflected rings by itself, without PoV Divine Orb; since 1.2.1 also on a legendary item that the Looking-Glass anvil made from a reflected ring.
   - Install the mod on the server and on every player **before the first load under PoV 7**, and keep it installed across PoV updates, or reflected rings lose their values.
   - With PoV Divine Orb installed, the well hands the value protection over to it. Under PoV 7.1 or newer use PoV Divine Orb 1.3.3 or newer for that; 1.3.1 does not protect properties added by the Looking-Glass anvil.
