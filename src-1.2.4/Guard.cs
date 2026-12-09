@@ -49,11 +49,8 @@ namespace Senfdeckel.PoVMirrorWell
                 if (affs == null || affs.Count == 0) return;
                 float[] f = Reflect.RefreshFactors(item);
                 if (f == null) return;
-                if (f.Length != affs.Count)
-                {
-                    PoVMirrorWellPlugin.WarnOnce("guard-len", "Werte-Schutz: Faktoren passen nicht zur Zahl der Eigenschaften (" + f.Length + " statt " + affs.Count + ").");
-                    return;
-                }
+                if (f.Length != affs.Count) f = PadAppended(item, f, affs);
+                if (f == null) return;
                 bool any = false;
                 for (int i = 0; i < f.Length; i++)
                     if (f[i] != 1f) { any = true; if (f[i] != 0f) PoV.ScaleAffix(affs[i], 1f / f[i]); }
@@ -62,6 +59,29 @@ namespace Senfdeckel.PoVMirrorWell
                 __state = f;
             }
             catch (Exception e) { PoVMirrorWellPlugin.WarnOnce("guard-pre", "Werte-Schutz (vor PoV) fehlgeschlagen: " + e); __state = null; }
+        }
+
+        // 1.2.1 (PoV 7.1): Der Looking-Glass-Amboss klont ein Rare samt Item-Daten (auch "senfdeckel.reflected") zum Legendary
+        // und haengt die vom Unique uebernommenen Eigenschaften mit Place Reflected (2) hinten an (ReflectionRecipe.Forge).
+        // Die Faktoren der Variante gelten dann fuer die ersten Eigenschaften, die angehaengten bleiben 1. Sonst: null.
+        const int ReflectedPlace = 2;
+
+        static float[] PadAppended(ItemDrop.ItemData item, float[] f, IList affs)
+        {
+            bool reflectedTail = f.Length < affs.Count;
+            if (reflectedTail)
+                for (int i = f.Length; i < affs.Count; i++)
+                    if (PoV.PlaceOf(affs[i]) != ReflectedPlace) { reflectedTail = false; break; }
+            if (!reflectedTail)
+            {
+                PoVMirrorWellPlugin.WarnOnce("guard-len", "Werte-Schutz: Faktoren passen nicht zur Zahl der Eigenschaften (" + f.Length + " statt " + affs.Count + ").");
+                return null;
+            }
+            float[] g = new float[affs.Count];
+            for (int i = 0; i < g.Length; i++) g[i] = i < f.Length ? f[i] : 1f;
+            PoVMirrorWellPlugin.Log.LogInfo("Werte-Schutz: " + (item.m_shared != null ? item.m_shared.m_name : "?") + " hat " + (affs.Count - f.Length) +
+                " uebernommene Eigenschaft(en) (Looking-Glass/Legendary); Faktoren fuer die ersten " + f.Length + " von " + affs.Count + ".");
+            return g;
         }
 
         static void RefreshPostfix(ItemDrop.ItemData item, float[] __state)

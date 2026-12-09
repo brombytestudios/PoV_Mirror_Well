@@ -7,8 +7,19 @@
 //   Waehrend Crest fuer einen gespiegelten Ring tauschen wir diese Farben im Rare-Stil kurz gegen Lila (Finalizer stellt sie
 //   zurueck), faerben den Kopf-Nebel ("header-fog-v3", Sheet.ArtBox) und schreiben "Reflected Ring" (RarityLabel).
 //   Die goldenen Zierleisten im Kopf sind fertige Texturen und bleiben.
+// 1.2.3, PoV 7.4.0 (IL mit Mono.Cecil gelesen): ItemTooltip.Show ruft an Stelle 4 CardHeading (Stil "PoV 2.0") und an
+//   Stelle 8 ClassicCrest (Stil "PoV"); ClassicCrest ist IL-gleich mit Crest aus 7.3.0, Crest selbst nur noch eine Huelle
+//   ohne Aufrufer. Der Tausch sitzt deshalb auf beiden (HeadTargets), bis 7.3.0 weiter auf Crest. CardHeading nimmt aus dem
+//   Stil Name (Titel, Trennlinie, Siegel), Label (Zeile "Reflected Ring", weiter ueber RarityLabel) und Rail
+//   (Sheet.HeaderEdge, daraus toent CardSurface danach Karte und Metallrahmen); Wash, RailLow und der Kopf-Nebel kommen
+//   dort nicht vor. Stil "Vanilla": PoV zeichnet keinen Kopf, dort gibt es wie bisher keine lila Kopfzeile.
+// 1.2.4, PoV 7.5.0 (IL mit Mono.Cecil gelesen): ClassicCrest, GemCrest und Sheet.ClassicSurface sind entfernt, ItemTooltip.Show
+//   ruft an Stelle 2 nur noch CardHeading (Crest ist eine Huelle darum, ohne Aufrufer). CardHeading nimmt weiter Name, Label
+//   (ueber RarityLabel) und Rail; Sheet.ArtBox hat keinen Aufrufer mehr. Fehlt ClassicCrest, gibt es den klassischen Stil
+//   nicht: nichts zu faerben, keine Meldung. RailLow, Wash und der Kopf-Nebel sind optional (nur klassischer Kopf).
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -31,6 +42,39 @@ namespace Senfdeckel.PoVMirrorWell
 
         public static Color Main { get { return PoVMirrorWellPlugin.PurpleMain; } }
         public static Color Light { get { return PoVMirrorWellPlugin.PurpleLight; } }
+
+        internal static string[] HeadHooks = new string[0];   // Namen der eingehakten Kopf-Methoden (Log, Tests)
+        internal static bool ArtHooked;                        // Sheet.ArtBox eingehakt (nur mit klassischem Kopf; Tests)
+
+        // Kopf-Methoden dieser PoV-Fassung, alle mit (Sheet s, Model m): ab 7.5.0 nur CardHeading, unter 7.4.0 dazu ClassicCrest,
+        // bis 7.3.0 Crest. Fehlt CardHeading neben ClassicCrest, steht es in missing; fehlen alle, ist die Liste leer und der
+        // Aufrufer laesst den Kopf in PoVs Farbe.
+        internal static List<MethodInfo> HeadTargets(Type tTip, Type tSheet, Type tModel, List<string> missing)
+        {
+            var list = new List<MethodInfo>();
+            if (tTip == null || tSheet == null || tModel == null) return list;
+            MethodInfo card = HeadMethod(tTip, "CardHeading", tSheet, tModel);
+            MethodInfo classic = HeadMethod(tTip, "ClassicCrest", tSheet, tModel);   // nur PoV 7.4.0
+            if (card == null && classic == null)
+            {
+                MethodInfo crest = HeadMethod(tTip, "Crest", tSheet, tModel);   // bis PoV 7.3.0
+                if (crest != null) list.Add(crest);
+                return list;
+            }
+            if (card != null) list.Add(card); else if (missing != null) missing.Add("CardHeading fehlt, Stil PoV 2.0 ohne Lila");
+            if (classic != null) list.Add(classic);
+            return list;
+        }
+
+        // Klassischer Kopf (PoV bis 7.4.0): nur er nimmt RailLow und Wash und zeichnet den Kopf-Nebel ueber Sheet.ArtBox.
+        internal static bool IsClassicHead(string name) { return name == "ClassicCrest" || name == "Crest"; }
+
+        // Ohne AccessTools: eine Methode, die es in dieser PoV-Fassung nicht gibt, soll keine Harmony-Warnung schreiben.
+        static MethodInfo HeadMethod(Type t, string name, Type tSheet, Type tModel)
+        {
+            const BindingFlags f = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            return t.GetMethod(name, f, null, new[] { tSheet, tModel }, null);
+        }
 
         public static void Patch(Harmony h, System.Collections.Generic.List<string> failed)
         {
@@ -68,19 +112,45 @@ namespace Senfdeckel.PoVMirrorWell
                 fModelNoRarity = AccessTools.Field(tModel, "NoRarity");
             }
             MethodInfo head = tTip != null ? AccessTools.Method(tTip, "Head") : null;
-            MethodInfo crest = tTip != null && tSheet != null && tModel != null ? AccessTools.Method(tTip, "Crest", new[] { tSheet, tModel }) : null;
-            bool tipOk = head != null && crest != null && fAll != null && fName != null && fLabel != null && fRail != null
-                && fRailLow != null && fWash != null && fModelRare != null;
+            var missing = new List<string>();
+            List<MethodInfo> crests = HeadTargets(tTip, tSheet, tModel, missing);
+            // RailLow und Wash nimmt nur der klassische Kopf: fehlen sie, bleibt der Rest eingehakt (1.2.4).
+            bool tipOk = head != null && crests.Count > 0 && fAll != null && fName != null && fLabel != null && fRail != null
+                && fModelRare != null;
             if (tipOk)
             {
                 h.Patch(head, null, new HarmonyMethod(typeof(Purple), "HeadPostfix"));
-                h.Patch(crest, prefix: new HarmonyMethod(typeof(Purple), "CrestPrefix"), finalizer: new HarmonyMethod(typeof(Purple), "CrestFinalizer"));
-                MethodInfo art = tSheet != null ? AccessTools.Method(tSheet, "ArtBox") : null;
-                if (art != null) h.Patch(art, new HarmonyMethod(typeof(Purple), "ArtBoxPrefix"));
-                MethodInfo label = tStyle != null ? AccessTools.Method(tTip, "RarityLabel", new[] { tModel, tStyle }) : null;
-                if (label != null && fModelTypeWord != null) h.Patch(label, null, new HarmonyMethod(typeof(Purple), "LabelPostfix"));
+                var hooked = new List<string>();
+                foreach (MethodInfo crest in crests)
+                {
+                    // je Ziel einzeln: scheitert eines, behaelt der andere Stil seinen lila Kopf
+                    try
+                    {
+                        h.Patch(crest, prefix: new HarmonyMethod(typeof(Purple), "CrestPrefix"), finalizer: new HarmonyMethod(typeof(Purple), "CrestFinalizer"));
+                        hooked.Add(crest.Name);
+                    }
+                    catch (Exception e)
+                    {
+                        missing.Add(crest.Name + " nicht eingehakt");
+                        PoVMirrorWellPlugin.WarnOnce("head-" + crest.Name, "Lila Tooltip-Kopf: ItemTooltip." + crest.Name + " nicht eingehakt: " + e.Message);
+                    }
+                }
+                HeadHooks = hooked.ToArray();
+                if (hooked.Count > 0)
+                {
+                    // Kopf-Nebel: nur mit klassischem Kopf (unter 7.5.0 ruft niemand mehr Sheet.ArtBox).
+                    bool classicHead = false;
+                    foreach (string name in hooked) if (IsClassicHead(name)) classicHead = true;
+                    MethodInfo art = classicHead && tSheet != null ? AccessTools.Method(tSheet, "ArtBox") : null;
+                    if (art != null) h.Patch(art, new HarmonyMethod(typeof(Purple), "ArtBoxPrefix"));
+                    ArtHooked = art != null;
+                    MethodInfo label = tStyle != null ? AccessTools.Method(tTip, "RarityLabel", new[] { tModel, tStyle }) : null;
+                    if (label != null && fModelTypeWord != null) h.Patch(label, null, new HarmonyMethod(typeof(Purple), "LabelPostfix"));
+                    PoVMirrorWellPlugin.Log.LogInfo("Lila Tooltip-Kopf eingehakt: ItemTooltip." + string.Join(", ItemTooltip.", HeadHooks) + ".");
+                }
+                if (missing.Count > 0) failed.Add("Lila im Tooltip-Kopf (" + string.Join("; ", missing.ToArray()) + ")");
             }
-            else failed.Add("Tooltip (ItemTooltip.Head/Crest, Rarity.Style)");
+            else failed.Add("Tooltip (ItemTooltip.Head, Kopf CardHeading/ClassicCrest/Crest, Rarity.Style): Kopfzeile bleibt in PoVs Farbe");
 
             // Vorzeichen in den Eigenschaftszeilen (ItemTooltip.GearRows fuellt Model.Affixes, je Zeile Feld "Name").
             MethodInfo rowsM = tTip != null && tModel != null ? AccessTools.Method(tTip, "GearRows", new[] { tModel, typeof(ItemDrop.ItemData) }) : null;
@@ -169,13 +239,13 @@ namespace Senfdeckel.PoVMirrorWell
                 sName = (Color)fName.GetValue(style);
                 sLabel = (Color)fLabel.GetValue(style);
                 sRail = (Color)fRail.GetValue(style);
-                sRailLow = (Color)fRailLow.GetValue(style);
-                sWash = (Color)fWash.GetValue(style);
+                if (fRailLow != null) sRailLow = (Color)fRailLow.GetValue(style);
+                if (fWash != null) sWash = (Color)fWash.GetValue(style);
                 fName.SetValue(style, Light);
                 fLabel.SetValue(style, Light);
                 fRail.SetValue(style, Main);
-                fRailLow.SetValue(style, Color.Lerp(Main, Color.black, 0.55f));
-                fWash.SetValue(style, new Color(Main.r, Main.g, Main.b, sWash.a));
+                if (fRailLow != null) fRailLow.SetValue(style, Color.Lerp(Main, Color.black, 0.55f));
+                if (fWash != null) fWash.SetValue(style, new Color(Main.r, Main.g, Main.b, sWash.a));
                 reflecting = true;
                 __state = true;
             }
@@ -194,8 +264,8 @@ namespace Senfdeckel.PoVMirrorWell
                         fName.SetValue(style, sName);
                         fLabel.SetValue(style, sLabel);
                         fRail.SetValue(style, sRail);
-                        fRailLow.SetValue(style, sRailLow);
-                        fWash.SetValue(style, sWash);
+                        if (fRailLow != null) fRailLow.SetValue(style, sRailLow);
+                        if (fWash != null) fWash.SetValue(style, sWash);
                     }
                 }
                 catch (Exception e) { PoVMirrorWellPlugin.Log.LogError("Rare-Stil nicht zurueckgesetzt: " + e); }

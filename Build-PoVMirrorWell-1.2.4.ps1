@@ -1,37 +1,29 @@
 <#
 .SYNOPSIS
-Baut das Plugin "PoV Mirror Well" (Spiegelbrunnen) nach Tools\PoVMirrorWell\dist\Senfdeckel-PoVMirrorWell\.
+Baut "PoV Mirror Well" Fassung 1.2.4 (08.12.2026, PoV 7.5.0: lila Tooltip-Kopf nur noch auf CardHeading, keine Warnung wegen ClassicCrest): src-1.2.4\ -> dist-1.2.4\Senfdeckel-PoVMirrorWell\.
 
 .DESCRIPTION
-- Kompiliert mit dem in Windows enthaltenen csc.exe (.NET Framework 4, C# 5), wie die anderen eigenen Plugins.
+Eigenes Skript, damit Build-PoVMirrorWell.ps1 (src\ und -Line pov712) unveraendert bleibt; Bauweise identisch:
+- csc.exe aus Windows (.NET Framework 4, C# 5), /warnaserror+.
 - Referenzen: BepInEx.dll und 0Harmony.dll aus dem BepInExPack in downloads\ (Version laut Tools\mods.json),
   Valheim- und Unity-Dateien aus server\valheim_server_Data\Managed, Jotunn.dll und SeneaL-API.dll aus server\BepInEx\plugins.
-  PoV und (ab 1.2.0) PoV Divine Orb werden nicht referenziert (Zugriff per Reflection; Divine Orb ist optional).
-- Ergebnis: dist\Senfdeckel-PoVMirrorWell\PoVMirrorWell.dll und dist\Senfdeckel-PoVMirrorWell.sha256.txt.
+  PoV und PoV Divine Orb werden nicht referenziert (Reflection; Divine Orb ist optional).
+- Ergebnis: dist-1.2.4\Senfdeckel-PoVMirrorWell\PoVMirrorWell.dll und dist-1.2.4\Senfdeckel-PoVMirrorWell.sha256.txt.
   Gehoert nach BepInEx\plugins\Senfdeckel-PoVMirrorWell\ bei allen Spielern und auf dem Server; PoV Divine Orb optional.
 
 .EXAMPLE
-.\Tools\PoVMirrorWell\Build-PoVMirrorWell.ps1
-
-.EXAMPLE
-.\Tools\PoVMirrorWell\Build-PoVMirrorWell.ps1 -OutDir $env:TEMP\mw-check   # Probebau, dist bleibt unberuehrt
+.\Tools\PoVMirrorWell\Build-PoVMirrorWell-1.2.4.ps1
+.\Tools\PoVMirrorWell\Build-PoVMirrorWell-1.2.4.ps1 -OutDir $env:TEMP\mw-check   # Probebau, dist-1.2.4 bleibt unberuehrt
 #>
 [CmdletBinding()]
-param(
-    # Probebau: anderer Zielordner; dist und die sha256-Datei bleiben unberuehrt.
-    [string]$OutDir = '',
-    # pov712 (seit 1.2.1, 05.12.2026): src-pov712\ -> dist-pov712\ (Anpassung an PoV 7.1.2). Ohne: src\ -> dist\ wie bisher.
-    [ValidateSet('', 'pov712')][string]$Line = ''
-)
+param([string]$OutDir = '')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $root = Split-Path -Parent (Split-Path -Parent $here)
-$suffix = if ($Line) { '-' + $Line } else { '' }
-$src = Join-Path $here ('src' + $suffix)
-$distDir = Join-Path $here ('dist' + $suffix)
+$src = Join-Path $here 'src-1.2.4'
+$distDir = Join-Path $here 'dist-1.2.4'
 $out = Join-Path $distDir 'Senfdeckel-PoVMirrorWell'
 if ($OutDir) { $out = $OutDir }
-
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 if (-not (Test-Path $csc)) { throw 'csc.exe (.NET Framework 4) nicht gefunden.' }

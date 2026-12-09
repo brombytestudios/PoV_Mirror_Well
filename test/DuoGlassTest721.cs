@@ -281,7 +281,7 @@ static class DuoGlassTest721
             it.m_shared = new ItemDrop.ItemData.SharedData();
             it.m_shared.m_name = "$test_ring";
             it.m_customData = new Dictionary<string, string>();
-            it.m_customData["pt.gear"] = raw;
+            it.m_customData["pt.gear"] = raw; it.m_customData["pt.born"] = "2"; /* ab PoV 7.4.0: Item gilt als unter 7.4.0 entstanden (Identify.Current); 7.3.0 stoert die Marke nicht */
             if (extra != null) foreach (var kv in extra) it.m_customData[kv.Key] = kv.Value;
             refresh.Invoke(null, new object[] { it });
             return Values(decode, fAffs, fMods, fVal, it.m_customData["pt.gear"]);

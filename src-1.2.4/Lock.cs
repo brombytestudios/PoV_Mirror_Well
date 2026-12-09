@@ -6,6 +6,7 @@
 // Je Methode nur, wenn Divine Orb (ab 1.2.0) sie nicht schon selbst gepatcht hat (Orb.OwnsPatch): mit Divine Orb laeuft
 // also genau wie bis 1.1.1 nur seine Sperre, ohne ihn die des Brunnens. Die eigenen Items von Divine Orb (Divine Orb,
 // Mirror of Kalandra, Corrupted Divine Orb) prueft er selbst; der Brunnen laesst sie durch.
+// 1.2.2: dazu die Looking-Glass-Sperre (PatchGlass, ReflectionRecipe.Read), ebenfalls nur ohne Divine Orb ab 1.3.3.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -81,6 +82,85 @@ namespace Senfdeckel.PoVMirrorWell
             }
             MethodInfo rows = tTip != null && tModel != null ? AccessTools.Method(tTip, "GearRows", new[] { tModel, typeof(ItemDrop.ItemData) }) : null;
             One(h, failed, "Tooltip", rows != null && fModelAffixes != null && fTipName != null ? rows : null, null, "RowsPostfix");
+            PatchGlass(h, failed);
+        }
+
+        // ---------------------------------------------------------------- Looking-Glass-Sperre (1.2.2)
+        // PoV 7.1+ (mit Mono.Cecil in 7.1.2 und 7.2.1 gelesen, gleiches IL): der Spiegel-Amboss liest sein Fach ueber
+        // ReflectionRecipe.Read(Inventory) -> Read(List<ItemData>) (Base = Rare, Donor = Unique). PoV sperrt seine
+        // "pt.reflected"-Kopien dort ueber recipe.Error; das Fenster (GreatAnvilWindow.Draw) zeigt Error, Forge gibt bei Error
+        // null zurueck (MirrorEncounter.Strike verbraucht dann nichts), die Items bleiben im Fach. Gleicher Weg fuer gespiegelte
+        // Items (Brunnen und Mirror of Kalandra), offene Brunnen-Wahlen und Items mit Divine-Zeile, als Rare und als Unique.
+        // Wie die uebrigen Sperren nur, wenn PoV Divine Orb (ab 1.3.3) Read nicht schon selbst gepatcht hat.
+        const string RecipeType = "PassiveTree.Encounters.Mirror.ReflectionRecipe";
+        const string DivineKey = "senfdeckel.divine";
+        const string GlassMirroredText = "The anvil takes no mirrored items";
+        const string GlassDivineText = "The anvil takes no items with a divine property";
+        static FieldInfo fBase, fDonor, fError;
+        static object lastBase, lastDonor;
+        static string lastWhy;
+        static int lastSeen;
+        public static int GlassHooks;
+
+        static void PatchGlass(Harmony h, List<string> failed)
+        {
+            Type t = AccessTools.TypeByName(RecipeType);
+            if (t == null)
+            {
+                PoVMirrorWellPlugin.Log.LogInfo("Looking-Glass-Sperre: diese PoV-Version hat keinen Looking-Glass-Amboss (ReflectionRecipe fehlt), nichts zu sperren.");
+                return;
+            }
+            MethodInfo read = AccessTools.Method(t, "Read", new[] { typeof(List<ItemDrop.ItemData>) });
+            fBase = AccessTools.Field(t, "Base");
+            fDonor = AccessTools.Field(t, "Donor");
+            fError = AccessTools.Field(t, "Error");
+            bool ok = read != null && read.ReturnType == t && fBase != null && fDonor != null && fError != null &&
+                      fBase.FieldType == typeof(ItemDrop.ItemData) && fDonor.FieldType == typeof(ItemDrop.ItemData) && fError.FieldType == typeof(string);
+            if (!ok)
+                PoVMirrorWellPlugin.Log.LogWarning("Looking-Glass-Sperre nicht moeglich: ReflectionRecipe.Read, Base, Donor oder Error geaendert. Gespiegelte Items sind im Amboss NICHT gesperrt.");
+            int before = own.Count;
+            One(h, failed, "Looking-Glass", ok ? read : null, null, "GlassReadPostfix");
+            if (own.Count > before)
+            {
+                GlassHooks++;
+                PoVMirrorWellPlugin.Log.LogInfo("Looking-Glass-Sperre an (eigene): gespiegelte Items, offene Brunnen-Wahlen und Items mit Divine-Zeile nimmt der Looking-Glass-Amboss nicht (ReflectionRecipe.Read).");
+            }
+        }
+
+        // Grund, warum der Amboss das Item nicht nimmt, oder null.
+        public static string GlassWhy(ItemDrop.ItemData it)
+        {
+            if (it == null || it.m_customData == null) return null;
+            Dictionary<string, string> cd = it.m_customData;
+            if (cd.ContainsKey(Reflect.PendingKey)) return PendingText;
+            if (cd.ContainsKey(Reflect.MirrorKey) || cd.ContainsKey(Reflect.ReflectedKey)) return GlassMirroredText;
+            if (cd.ContainsKey(DivineKey)) return GlassDivineText;
+            return null;
+        }
+
+        static void GlassReadPostfix(object __result)
+        {
+            try
+            {
+                if (__result == null) return;
+                var b = fBase.GetValue(__result) as ItemDrop.ItemData;
+                var d = fDonor.GetValue(__result) as ItemDrop.ItemData;
+                string why = GlassWhy(b);
+                bool rare = why != null;
+                if (!rare) why = GlassWhy(d);
+                if (why == null) return;
+                string before = fError.GetValue(__result) as string;
+                fError.SetValue(__result, why);
+                int now = Environment.TickCount;
+                bool same = ReferenceEquals(b, lastBase) && ReferenceEquals(d, lastDonor) && why == lastWhy && unchecked(now - lastSeen) < 5000;
+                lastBase = b; lastDonor = d; lastWhy = why; lastSeen = now;
+                if (same) return;
+                ItemDrop.ItemData it = rare ? b : d;
+                PoVMirrorWellPlugin.Log.LogInfo("Looking-Glass-Sperre: " + (it.m_shared != null ? it.m_shared.m_name : "?") + " (" + (rare ? "Rare" : "Unique") +
+                    ") nicht angenommen: \"" + why + "\"" + (string.IsNullOrEmpty(before) ? "" : " (PoV meldete sonst: \"" + before + "\")") +
+                    "; nichts verbraucht, die Items bleiben im Amboss-Fach.");
+            }
+            catch (Exception e) { PoVMirrorWellPlugin.WarnOnce("lock-glass", "Looking-Glass-Sperre fehlgeschlagen: " + e.Message); }
         }
 
         static void One(Harmony h, List<string> failed, string what, MethodInfo target, string prefix, string postfix)

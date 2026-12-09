@@ -9,7 +9,20 @@
 // 1.2.0 (04.12.2026, Wunsch des Nutzers: „mirror well soll bitte nicht abhaengig von divine orb sein“): PoV Divine Orb ist
 // nur noch weiche Abhaengigkeit, ohne Bau-Referenz (Orb.cs). Ring-/Rare-Pruefung (PoV.cs), Sperre "Mirrored" (Lock.cs) und
 // unter PoV 7 der Werte-Schutz (Guard.cs) bringt der Brunnen selbst mit; mit Divine Orb arbeiten beide wie in 1.1.1.
-// Gebaut mit csc (.NET Framework 4, C# 5): Tools\PoVMirrorWell\Build-PoVMirrorWell.ps1
+// 1.2.1 (PoV 7.1.2, 05.12.2026; laeuft weiter unter 7.0.2): eigener Werte-Schutz auch fuer Looking-Glass-Legendaries (PoV haengt
+// uebernommene Eigenschaften mit Place Reflected hinten an; die Faktoren gelten fuer die ersten, Guard.cs). Wie Divine Orb 1.3.2.
+// 1.2.2 (PoV 7.2.1, 06.12.2026, Wunsch des Nutzers): Looking-Glass-Sperre (Lock.cs): gespiegelte Ringe, offene Brunnen-Wahlen,
+// Mirror-of-Kalandra-Kopien und Items mit Divine-Zeile nimmt PoVs Looking-Glass-Amboss nicht (Postfix auf ReflectionRecipe.Read,
+// wie PoVs eigene Sperre fuer "pt.reflected"). Hat PoV Divine Orb (ab 1.3.3) Read schon gepatcht, sperrt nur er (Orb.OwnsPatch).
+// 1.2.3 (PoV 7.4.0, 08.12.2026; laeuft weiter unter 7.3.0 und aelter): lila Tooltip-Kopf an der neuen Stelle (Purple.cs). PoV 7.4.0
+// zeichnet den Kopf mit CardHeading (Stil PoV 2.0) oder ClassicCrest (Stil PoV); Crest ist dort eine Huelle ohne Aufrufer, damit
+// fielen Farbe und das Wort "Reflected" aus. Was nicht eingehakt ist, steht jetzt zusaetzlich als Warnung im Log.
+// Sonst unveraendert gegenueber 1.2.2. Docs\DivineOrb-MirrorWell-PoV740.md.
+// 1.2.4 (PoV 7.5.0, 08.12.2026; laeuft weiter unter 7.4.0, 7.3.0 und aelter): PoV 7.5.0 hat den klassischen Tooltip-Stil entfernt
+// (ClassicCrest gibt es nicht mehr, es bleiben die Karten "PoV 2.0" mit CardHeading). Ein fehlendes ClassicCrest ist kein Fehler
+// mehr: keine Warnung je Start. RailLow, Wash und der Kopf-Nebel (Sheet.ArtBox) sind optional und nur fuer den klassischen Kopf.
+// Sonst unveraendert gegenueber 1.2.3. Docs\DivineOrb-MirrorWell-PoV750.md.
+// Gebaut mit csc (.NET Framework 4, C# 5): Tools\PoVMirrorWell\Build-PoVMirrorWell-1.2.4.ps1
 using System;
 using System.Collections.Generic;
 using BepInEx;
@@ -32,7 +45,7 @@ namespace Senfdeckel.PoVMirrorWell
     {
         public const string PluginGuid = "senfdeckel.povmirrorwell";
         public const string PluginName = "PoV Mirror Well";
-        public const string PluginVersion = "1.2.0";
+        public const string PluginVersion = "1.2.4";
         const string PovGuid = "treextr.pathofvalheiman";
 
         internal static ManualLogSource Log;
@@ -111,6 +124,7 @@ namespace Senfdeckel.PoVMirrorWell
                 ", PoV Divine Orb " + Orb.Describe + ", Sperre " + Lock.Summary + ", Werte-Schutz " + guard +
                 ", Preis " + CostAmount + " " + CostItem + ", alle verdoppelt " + (Rules.Jackpot * 100f).ToString("0.##") + " %, umgedreht " + Rules.InvertMin + "-" + Rules.InvertMax6 +
                 " (6 Zeilen) bzw. " + Rules.InvertMin + "-" + Rules.InvertMax7 + " (7 Zeilen)" + (failed.Count > 0 ? "; FEHLT: " + string.Join(", ", failed.ToArray()) : ""));
+            if (failed.Count > 0) Logger.LogWarning(PluginName + ": nicht alles eingehakt (" + string.Join(", ", failed.ToArray()) + ").");
         }
 
         // PoV 7: Werte-Schutz fuer gespiegelte Ringe (siehe Guard.cs). Mit PoV Divine Orb ab 1.3.1 wie in 1.1.1: Faktoren dort

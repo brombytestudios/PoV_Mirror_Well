@@ -307,6 +307,8 @@ namespace Senfdeckel.PoVMirrorWell
         }
 
         public static string CatalogStamp() { return mCatalogStamp.Invoke(null, null) as string; }
+        // Place einer Eigenschaft im Umschlag (0 Praefix, 1 Suffix, PoV 7.1: 2 Reflected vom Looking-Glass).
+        public static int PlaceOf(object affix) { return Convert.ToInt32(fAffPlace.GetValue(affix)); }
         public static object Decode(string raw) { return mEnvDecode.Invoke(null, new object[] { raw }); }
         public static IList AffixesOf(object env) { return Affixes(env); }
         public static string[] Extensions(object env) { return fEnvExtensions.GetValue(env) as string[]; }

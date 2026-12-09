@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.4 (2026-12-08)
+- Path of Valheiman 7.5: PoV removed the classic tooltip style. The purple tooltip header of reflected rings is drawn on PoV's cards ("PoV 2.0") as in 1.2.3, and the false warning about the missing classic header at every start is gone.
+- Otherwise the same as 1.2.3. Checked offline against PoV 7.5.0, 7.4.0 and 7.3.0, later also against 7.5.1. Live on our server since 2026-12-09 with PoV 7.5.1.
+- The package no longer lists Path of Valheiman 6.0.16 as a dependency (Jötunn stays). PoV 6 is no longer supported.
+
+## 1.2.3 (2026-12-08)
+- Not published on its own; included in 1.2.4.
+- Path of Valheiman 7.4: PoV draws the tooltip header in a new place, so the purple header and the word "Reflected" of reflected rings were missing. Both are back in both tooltip styles of PoV 7.4 ("PoV 2.0" and "PoV"); up to PoV 7.3.0 as before.
+- Anything the well cannot hook is now also written to the log as a warning.
+- Otherwise the same as 1.2.2.
+
 ## 1.2.2 (2026-12-06)
 - Made for Path of Valheiman 7.2.1 (beta).
 - Path of Valheiman 7.1 or newer: PoV's Looking-Glass anvil takes no reflected or mirrored items, no rings with a choice still waiting at the well and no items with a divine property, as the rare or as the unique item. Nothing is forged or consumed; the items stay in the anvil. If PoV Divine Orb (1.3.3) has already set this lock, the well leaves it to the Divine Orb.
